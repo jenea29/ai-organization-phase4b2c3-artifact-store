@@ -1,0 +1,16 @@
+date_utc=2026-12-28T09:30:39Z
+workspace=/data/data/com.termux/files/home/ai-organization-research/phase4b2c3-artifact-store-20261228T092928Z
+uname=Linux localhost 4.19.113-27223811 #1 SMP PREEMPT Tue Sep 30 19:39:15 KST 2025 aarch64 Android
+android_release=13
+android_sdk=33
+uid=10990 gid=10990 user=u0_a990
+bun=1.5.0
+node=v26.15.1
+opencode=opencode v2.6.7
+git=git version 2.98.0
+gh=gh version 2.108.0
+tsc=ABSENT
+sqlite=3.54.1
+--- /data mount ---
+/dev/block/bootdevice/by-name/userdata /data f2fs rw,lazytime,seclabel,nosuid,nodev,noatime,background_gc=on,discard,no_heap,user_xattr,inline_xattr,acl,inline_data,inline_dentry,extent_cache,mode=adaptive,active_logs=6,reserve_root=32768,resuid=0,resgid=5678,usrquota,grpquota,inlinecrypt,alloc_mode=default,fsync_mode=nobarrier 0 0
+/dev/fuse /storage/emulated fuse rw,lazytime,nosuid,nodev,noexec,noatime,user_id=0,group_id=0,allow_other 0 0

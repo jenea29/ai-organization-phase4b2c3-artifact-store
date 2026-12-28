@@ -1,0 +1,210 @@
+=== exported SQLite package surface ===
+     1	export {
+     2	  APP_ID,
+     3	  SCHEMA_VERSION,
+     4	  GENESIS_HASH,
+     5	  EMPTY_STATE_ROOT,
+     6	  LEDGER_SCHEMA,
+     7	  TABLES,
+     8	  TABLE_NAMES,
+     9	  OPERATION_KINDS,
+    10	  JOURNAL_STATES,
+    11	  LEDGER_EVENT_TYPES,
+    12	  MAX_GENERATION,
+    13	  IDENTIFIER_RE,
+    14	  SCOPE_ID_RE,
+    15	  STATE_DOMAIN,
+    16	  LEDGER_DOMAIN,
+    17	  OPERATION_ID_DOMAIN,
+    18	  CLOCK_STATUSES,
+    19	  INCIDENT_KINDS,
+    20	} from "./constants";
+    21	export {
+    22	  SqliteMetadataError,
+    23	  mapSqliteError,
+    24	  type MetadataFailureReason,
+    25	} from "./errors";
+    26	export {
+    27	  MetadataStore,
+    28	  type PragmaSnapshot,
+    29	  type OpenOptions,
+    30	} from "./store";
+    31	export { MetadataTx } from "./tx";
+    32	export type { MetaRecord, InitializeOptions } from "./schema";
+    33	export type { VerificationReport, VerificationIssue } from "./verify";
+    34	export { deriveOperationId, canonicalJson, sha256Hex } from "./canonical";
+    35	export {
+    36	  TransactionEngine,
+    37	  type TransactionOutcome,
+    38	  type TransactionState,
+    39	  type TransactionContext,
+    40	  type SqlExecutor,
+    41	} from "./transaction";
+    42	export type {
+    43	  WriterSessionRecord,
+    44	  OperationRecord,
+    45	  JournalEntryRecord,
+    46	  LedgerEventRecord,
+    47	  JournalTransitionResult,
+    48	  StateProjectionResult,
+    49	  IncidentRecord,
+    50	  ClockStateRecord,
+    51	  ClockUpdateResult,
+    52	  CheckpointRecord,
+    53	} from "./tx";
+    54	export type { StateItemRecord, StateMetaRecord } from "./state";
+    55	export { computeScopeRoot, computeStateRoot, verifyProjection } from "./state";
+    56	export { computeLedgerRecordHash } from "./ledger";
+=== MetadataStore public methods ===
+121:  static initialize(path: unknown, options: InitializeOptions = {}): MetadataStore {
+166:  static open(path: unknown, _options: OpenOptions = {}): MetadataStore {
+229:  getLedgerHead(): { readonly seq: number; readonly hash: string } {
+234:  getWriterSession(generation: number): WriterSessionRecord | null {
+243:  getActiveWriterSession(): WriterSessionRecord | null {
+252:  getOperation(operationId: string): OperationRecord | null {
+261:  getOperationByIdempotencyKey(key: string): OperationRecord | null {
+270:  getJournalEntry(operationId: string): JournalEntryRecord | null {
+279:  isClosed(): boolean {
+283:  close(): void {
+294:  pragmas(): PragmaSnapshot {
+320:  getMeta(): MetaRecord {
+329:  verify(): VerificationReport {
+348:  getLedgerEvent(seq: number): LedgerEventRecord | null {
+357:  listLedgerEvents(): LedgerEventRecord[] {
+366:  getStateItem(scopeId: string, itemKey: string): StateItemRecord | null {
+379:  listStateItems(scopeId?: string): StateItemRecord[] {
+389:  getStateMeta(scopeId: string): StateMetaRecord | null {
+398:  listStateMeta(): StateMetaRecord[] {
+407:  isFrozen(scopeId?: string): boolean {
+416:  getIncident(incidentId: string): IncidentRecord | null {
+425:  listIncidents(): IncidentRecord[] {
+434:  getClockState(): ClockStateRecord {
+447:  getCheckpoint(seq: number): CheckpointRecord | null {
+456:  listCheckpoints(): CheckpointRecord[] {
+465:  migrate(options: { backupVerified?: boolean } = {}): {
+=== MetadataTx public methods ===
+414:  constructor(db: Database, engine: TransactionEngine, token: object) {
+633:  acquireWriterSession(input: unknown): WriterSessionRecord {
+683:  releaseWriterSession(input: unknown): WriterSessionRecord {
+725:  reserveOperation(input: unknown): { created: boolean; operation: OperationRecord } {
+818:  appendLedgerEvent(input: unknown): LedgerEventRecord {
+842:  transitionJournal(input: unknown): JournalTransitionResult {
+922:  applyStateProjectionChange(input: unknown): StateProjectionResult {
+1033:  activateIncident(input: unknown): { incident: IncidentRecord; event: LedgerEventRecord } {
+1108:  updateClockState(input: unknown): ClockUpdateResult {
+1181:  recordCheckpoint(input: unknown): { checkpoint: CheckpointRecord; event: LedgerEventRecord } {
+=== artifact tables / triggers / verify-only references ===
+implementation/storage/sqlite/constants.ts:149:  "artifact_intents",
+implementation/storage/sqlite/constants.ts:150:  "committed_objects",
+implementation/storage/sqlite/schema.ts:167:  `CREATE TABLE artifact_intents (
+implementation/storage/sqlite/schema.ts:180:  `CREATE TABLE committed_objects (
+implementation/storage/sqlite/schema.ts:218:  `CREATE TRIGGER artifact_intents_no_update BEFORE UPDATE ON artifact_intents BEGIN SELECT RAISE(ABORT, 'artifact_intents manifest is immutable'); END`,
+implementation/storage/sqlite/schema.ts:219:  `CREATE TRIGGER artifact_intents_no_delete BEFORE DELETE ON artifact_intents BEGIN SELECT RAISE(ABORT, 'artifact_intents manifest is immutable'); END`,
+implementation/storage/sqlite/schema.ts:220:  `CREATE TRIGGER committed_objects_no_update BEFORE UPDATE ON committed_objects BEGIN SELECT RAISE(ABORT, 'committed_objects is append-only'); END`,
+implementation/storage/sqlite/schema.ts:221:  `CREATE TRIGGER committed_objects_no_delete BEFORE DELETE ON committed_objects BEGIN SELECT RAISE(ABORT, 'committed_objects is append-only'); END`,
+implementation/storage/sqlite/verify.ts:660:      .query("SELECT operation_id, intent_hash FROM artifact_intents")
+implementation/storage/sqlite/verify.ts:669:        "SELECT scope_id, blob_sha256, blob_size, first_committed_seq, first_operation_id FROM committed_objects",
+=== artifact_intents schema ===
+   167	  `CREATE TABLE artifact_intents (
+   168	    operation_id TEXT PRIMARY KEY NOT NULL REFERENCES operations(operation_id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+   169	    idempotency_key TEXT NOT NULL CHECK (length(idempotency_key) BETWEEN 1 AND 80),
+   170	    request_hash TEXT NOT NULL CHECK (length(request_hash) = 64 AND request_hash NOT GLOB '*[^0-9a-f]*'),
+   171	    kind TEXT NOT NULL CHECK (kind IN ('artifact.write', 'artifact.edit', 'artifact.delete')),
+   172	    scope_id TEXT NOT NULL CHECK (length(scope_id) BETWEEN 1 AND 100),
+   173	    logical_key TEXT NOT NULL CHECK (length(logical_key) BETWEEN 1 AND 80),
+   174	    generation INTEGER NOT NULL CHECK (generation >= 1),
+   175	    intent_json TEXT NOT NULL CHECK (length(intent_json) BETWEEN 2 AND 65536),
+   176	    intent_hash TEXT NOT NULL CHECK (length(intent_hash) = 64 AND intent_hash NOT GLOB '*[^0-9a-f]*'),
+   177	    created_seq INTEGER NOT NULL REFERENCES ledger_events(seq) ON UPDATE RESTRICT ON DELETE RESTRICT,
+   178	    created_at INTEGER NOT NULL CHECK (created_at >= 0)
+   179	  ) STRICT`,
+   180	  `CREATE TABLE committed_objects (
+   181	    scope_id TEXT NOT NULL CHECK (length(scope_id) BETWEEN 1 AND 100),
+   182	    blob_sha256 TEXT NOT NULL CHECK (length(blob_sha256) = 64 AND blob_sha256 NOT GLOB '*[^0-9a-f]*'),
+   183	    blob_size INTEGER NOT NULL CHECK (blob_size >= 0),
+   184	    first_committed_seq INTEGER NOT NULL REFERENCES ledger_events(seq) ON UPDATE RESTRICT ON DELETE RESTRICT,
+   185	    first_operation_id TEXT NOT NULL REFERENCES operations(operation_id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+   186	    PRIMARY KEY (scope_id, blob_sha256)
+   187	  ) STRICT`,
+=== artifact triggers ===
+   218	  `CREATE TRIGGER artifact_intents_no_update BEFORE UPDATE ON artifact_intents BEGIN SELECT RAISE(ABORT, 'artifact_intents manifest is immutable'); END`,
+   219	  `CREATE TRIGGER artifact_intents_no_delete BEFORE DELETE ON artifact_intents BEGIN SELECT RAISE(ABORT, 'artifact_intents manifest is immutable'); END`,
+   220	  `CREATE TRIGGER committed_objects_no_update BEFORE UPDATE ON committed_objects BEGIN SELECT RAISE(ABORT, 'committed_objects is append-only'); END`,
+   221	  `CREATE TRIGGER committed_objects_no_delete BEFORE DELETE ON committed_objects BEGIN SELECT RAISE(ABORT, 'committed_objects is append-only'); END`,
+=== reserveOperation accepted fields ===
+   725	  reserveOperation(input: unknown): { created: boolean; operation: OperationRecord } {
+   726	    this.assertActive();
+   727	    const rec = requirePlainRecord(input, [
+   728	      "operationId",
+   729	      "idempotencyKey",
+   730	      "requestHash",
+   731	      "opType",
+   732	      "scopeId",
+   733	      "logicalKey",
+   734	      "generation",
+   735	      "at",
+   736	    ]);
+=== transitionJournal accepted fields ===
+   842	  transitionJournal(input: unknown): JournalTransitionResult {
+   843	    this.assertActive();
+   844	    const rec = requirePlainRecord(input, ["operationId", "toState", "detailCode", "at"]);
+   845	    const operationId = validateOperationId(rec.operationId);
+=== applyStateProjectionChange accepted fields ===
+   922	  applyStateProjectionChange(input: unknown): StateProjectionResult {
+   923	    this.assertActive();
+   924	    const rec = requirePlainRecord(input, [
+   925	      "scopeId",
+   926	      "itemKey",
+   927	      "present",
+   928	      "value",
+   929	      "blobSha256",
+   930	      "blobSize",
+   931	      "generation",
+   932	      "at",
+   933	    ]);
+=== Safefs public entrypoint ===
+     1	export { SAFE_FS_ERROR_CODES, SAFE_FS_REASONS } from "./errors";
+     2	export type {
+     3	  SafeFsErrorCode,
+     4	  SafeFsReason,
+     5	  SafeFsSideEffect,
+     6	  SafeFsError,
+     7	  SafeFsResult,
+     8	} from "./errors";
+     9	export {
+    10	  parseSafeName,
+    11	  parseSafeRelativePath,
+    12	  parseTempName,
+    13	  parseBlobName,
+    14	} from "./validation";
+    15	export type {
+    16	  SafeName,
+    17	  SafeRelativePath,
+    18	  TempName,
+    19	  BlobName,
+    20	} from "./validation";
+    21	export * from "./types";
+    22	export { CORE_ROOT_KEY } from "./registry";
+    23	export { createSafeFs } from "./factory";
+=== C0 docs reserved API statement ===
+../phase4b2c0-sqlite-foundation-20261228T064950Z/docs/SQLITE-SCHEMA.md:97:    created_at)` — reserved immutable metadata table; no artifact APIs/FS work.
+../phase4b2c0-sqlite-foundation-20261228T064950Z/docs/SQLITE-SCHEMA.md:99:    first_operation_id FK, PK(scope_id,blob_sha256))` — reserved append-only
+../phase4b2c0-sqlite-foundation-20261228T064950Z/docs/SQLITE-SCHEMA.md:100:    metadata; no artifact APIs/FS work.
+../phase4b2c0-sqlite-foundation-20261228T064950Z/docs/SQLITE-SCHEMA.md:136:row, writer-session invariants, checkpoints, reserved artifact metadata.
+../phase4b2c0-sqlite-foundation-20261228T064950Z/docs/SQLITE-SCHEMA.md:145:ambiguous init COMMIT is preserved with `UNKNOWN/COMMIT_FAILED`.
+../phase4b2c0-sqlite-foundation-20261228T064950Z/docs/SQLITE-SCHEMA.md:157:- `artifact_intents`/`committed_objects` are reserved structural metadata only;
+../phase4b2c0-sqlite-foundation-20261228T064950Z/docs/SQLITE-SCHEMA.md:158:  no artifact/blob/file operations exist in this phase.
+../phase4b2c2-safefs-20261228T083013Z/docs/SQLITE-COMPATIBILITY.md:60:verification/fingerprint; future WriteBroker activation of the reserved tables
+../phase4b2c2-safefs-20261228T083013Z/docs/SQLITE-COMPATIBILITY.md:63:## 4. Semantic boundaries preserved
+=== dependency manifest ===
+{
+  "name": "ai-organization-core-foundation",
+  "version": "0.1.0-phase4b1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bun test",
+    "test:coverage": "bun test --coverage",
+    "typecheck": "tsc --noEmit"
+  }
+}
