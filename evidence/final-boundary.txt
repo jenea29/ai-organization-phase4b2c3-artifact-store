@@ -1,0 +1,21 @@
+=== baseline source trees unchanged vs C.2 ===
+.gitignore=IDENTICAL
+.opencode=IDENTICAL
+implementation=IDENTICAL
+tests=IDENTICAL
+=== untracked/ignored files ===
+?? docs/PHASE-4B-2-C3-BLOCKER-REPORT.md
+?? docs/PHASE-4B-2-C3-CHANGE-PROPOSAL.md
+?? docs/PHASE-4B-2-C3-FINAL-REPORT.md
+?? evidence/final-boundary.txt
+?? evidence/final-prior-manifests.txt
+=== forbid transient/sqlite files in workspace (excluding .git) ===
+=== protected paths ===
+Мозг=ABSENT
+Volta=ABSENT
+Volta-vault-2=ABSENT
+AI-ORGANIZATION=ABSENT
+=== global config hashes ===
+9d81e30b9c3d35ac6f0528ae648b3ebd45e36d0dabd672faf7768f4f93b352c4  /data/data/com.termux/files/home/.config/opencode/opencode.json
+48ee9acb0ef1539fbd684e739d31c9619ffeaae2638394d1a251930f0dcf7783  /data/data/com.termux/files/home/.config/opencode/service.json
+=== tmp leftovers ===
