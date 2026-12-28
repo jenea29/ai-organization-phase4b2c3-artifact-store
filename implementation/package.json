@@ -1,0 +1,11 @@
+{
+  "name": "ai-organization-core-foundation",
+  "version": "0.1.0-phase4b1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bun test",
+    "test:coverage": "bun test --coverage",
+    "typecheck": "tsc --noEmit"
+  }
+}
